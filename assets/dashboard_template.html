@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trading Audit — {{TRADER_NAME}} | {{INSTRUMENT}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Bebas+Neue&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #080b10; --surface: #0d1117; --surface2: #141922; --border: #1e2835;
+    --gold: #f0b429; --gold-dim: #a07820; --green: #00d4a0; --red: #ff4d6d;
+    --blue: #3d9eff; --text: #e8edf3; --muted: #5a6a7e;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'Space Mono',monospace; font-size:13px; }
+  body::before {
+    content:''; position:fixed; inset:0;
+    background-image:linear-gradient(rgba(240,180,41,.03) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(240,180,41,.03) 1px,transparent 1px);
+    background-size:48px 48px; z-index:0; pointer-events:none;
+  }
+  .page-wrap { position:relative; z-index:1; max-width:1400px; margin:0 auto; padding:40px 32px 80px; }
+
+  /* HEADER */
+  .header { display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:48px;
+    padding-bottom:24px; border-bottom:1px solid var(--border); animation:fadeUp .6s ease both; }
+  .header-left .label { font-size:10px; letter-spacing:3px; color:var(--gold); text-transform:uppercase; margin-bottom:6px; }
+  .header-left h1 { font-family:'Bebas Neue',sans-serif; font-size:56px; letter-spacing:4px; line-height:1; }
+  .header-left h1 span { color:var(--gold); }
+  .header-right { text-align:right; }
+  .header-right .trader-name { font-family:'DM Serif Display',serif; font-size:22px; }
+  .header-right .meta { color:var(--muted); font-size:11px; margin-top:4px; }
+  .live-badge { display:inline-flex; align-items:center; gap:6px;
+    background:rgba(0,212,160,.1); border:1px solid rgba(0,212,160,.3);
+    padding:4px 10px; font-size:10px; letter-spacing:2px; color:var(--green); margin-top:8px; }
+  .live-badge::before { content:''; width:6px; height:6px; background:var(--green);
+    border-radius:50%; animation:pulse 1.5s infinite; }
+
+  /* PHASE LABEL */
+  .phase-label { font-size:10px; letter-spacing:4px; text-transform:uppercase; color:var(--gold);
+    margin-bottom:16px; margin-top:48px; display:flex; align-items:center; gap:12px; }
+  .phase-label::after { content:''; flex:1; height:1px; background:linear-gradient(90deg,var(--gold-dim),transparent); }
+
+  /* CARDS */
+  .card { background:var(--surface); border:1px solid var(--border); padding:24px; position:relative; overflow:hidden; }
+  .card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px;
+    background:linear-gradient(90deg,var(--gold),transparent); }
+  .card-title { font-size:10px; letter-spacing:3px; text-transform:uppercase; color:var(--muted); margin-bottom:16px; }
+
+  /* GRIDS */
+  .grid-5 { display:grid; grid-template-columns:repeat(5,1fr); gap:16px; }
+  .grid-4 { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
+  .grid-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .grid-2 { display:grid; grid-template-columns:repeat(2,1fr); gap:16px; }
+
+  /* STAT CARDS */
+  .stat-card { background:var(--surface); border:1px solid var(--border); padding:20px; position:relative; animation:fadeUp .5s ease both; }
+  .stat-card::before { content:''; position:absolute; top:0; left:0; right:0; height:1px; background:var(--gold); opacity:.4; }
+  .stat-label { font-size:9px; letter-spacing:3px; text-transform:uppercase; color:var(--muted); margin-bottom:8px; }
+  .stat-value { font-family:'Bebas Neue',sans-serif; font-size:42px; letter-spacing:2px; line-height:1; }
+  .stat-value.green { color:var(--green); } .stat-value.red { color:var(--red); } .stat-value.gold { color:var(--gold); }
+  .stat-sub { font-size:10px; color:var(--muted); margin-top:6px; }
+
+  /* TABLE */
+  .data-table { width:100%; border-collapse:collapse; }
+  .data-table th { font-size:9px; letter-spacing:3px; text-transform:uppercase; color:var(--muted);
+    padding:8px 12px; text-align:left; border-bottom:1px solid var(--border); }
+  .data-table td { padding:10px 12px; border-bottom:1px solid rgba(30,40,53,.5); font-size:12px; }
+  .data-table tr:hover td { background:rgba(255,255,255,.02); }
+
+  /* TAGS */
+  .tag { display:inline-block; padding:2px 8px; font-size:9px; letter-spacing:1px; text-transform:uppercase; border-radius:2px; }
+  .tag.green { background:rgba(0,212,160,.15); color:var(--green); border:1px solid rgba(0,212,160,.3); }
+  .tag.red { background:rgba(255,77,109,.15); color:var(--red); border:1px solid rgba(255,77,109,.3); }
+  .tag.gold { background:rgba(240,180,41,.15); color:var(--gold); border:1px solid rgba(240,180,41,.3); }
+  .tag.blue { background:rgba(61,158,255,.15); color:var(--blue); border:1px solid rgba(61,158,255,.3); }
+
+  /* STATUS ROWS */
+  .status-row { display:flex; align-items:center; justify-content:space-between;
+    padding:14px 0; border-bottom:1px solid var(--border); }
+  .status-row:last-child { border-bottom:none; }
+  .status-label { font-size:11px; color:var(--text); }
+  .status-detail { font-size:10px; color:var(--muted); margin-top:2px; }
+  .indicator { font-size:20px; display:flex; align-items:center; gap:8px; }
+  .indicator-text { font-size:9px; letter-spacing:2px; text-transform:uppercase; }
+
+  /* FINDINGS */
+  .finding-card { background:var(--surface2); border:1px solid var(--border);
+    border-left:3px solid var(--gold); padding:16px; margin-bottom:12px; }
+  .finding-title { font-size:10px; letter-spacing:3px; text-transform:uppercase; color:var(--gold); margin-bottom:6px; }
+  .finding-text { font-size:12px; color:var(--text); line-height:1.6; }
+  .finding-card.warning { border-left-color:var(--red); }
+  .finding-card.warning .finding-title { color:var(--red); }
+  .finding-card.positive { border-left-color:var(--green); }
+  .finding-card.positive .finding-title { color:var(--green); }
+
+  /* SESSION BARS */
+  .session-bar { display:flex; flex-direction:column; gap:12px; }
+  .session-item { display:flex; align-items:center; gap:12px; }
+  .session-name { width:80px; font-size:10px; letter-spacing:2px; text-transform:uppercase; color:var(--muted); }
+  .session-track { flex:1; height:32px; background:var(--surface2); border:1px solid var(--border); overflow:hidden; }
+  .session-fill { height:100%; display:flex; align-items:center; padding-left:10px;
+    font-size:11px; font-family:'Bebas Neue',sans-serif; letter-spacing:1px; }
+  .session-meta { width:130px; text-align:right; font-size:10px; color:var(--muted); }
+
+  /* DOW GRID */
+  .dow-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-top:8px; }
+  .dow-cell { padding:14px 8px; text-align:center; border:1px solid var(--border); }
+  .dow-day { font-size:9px; letter-spacing:2px; text-transform:uppercase; color:var(--muted); margin-bottom:6px; }
+  .dow-pnl { font-family:'Bebas Neue',sans-serif; font-size:22px; letter-spacing:1px; }
+  .dow-meta { font-size:9px; color:var(--muted); margin-top:4px; }
+
+  /* SCENARIO LEGEND */
+  .scenario-legend { display:flex; gap:20px; margin-bottom:16px; flex-wrap:wrap; }
+  .legend-item { display:flex; align-items:center; gap:8px; font-size:10px; color:var(--muted); letter-spacing:1px; }
+  .legend-dot { width:12px; height:3px; border-radius:2px; }
+
+  /* RECOMMENDATION */
+  .rec-card { background:var(--surface); border:1px solid var(--border); padding:20px;
+    display:flex; gap:16px; margin-bottom:12px; transition:border-color .2s; }
+  .rec-card:hover { border-color:var(--gold); }
+  .rec-number { font-family:'Bebas Neue',sans-serif; font-size:48px; color:var(--border); line-height:1; flex-shrink:0; }
+  .rec-title { font-size:13px; color:var(--gold); margin-bottom:6px; font-style:italic; font-family:'DM Serif Display',serif; }
+  .rec-body { font-size:11px; color:var(--text); line-height:1.7; }
+  .rec-impact { display:inline-flex; align-items:center; gap:4px; margin-top:8px;
+    font-size:9px; letter-spacing:2px; text-transform:uppercase; color:var(--green); }
+
+  /* MATH BOX */
+  .math-box { background:rgba(240,180,41,.05); border:1px solid rgba(240,180,41,.2);
+    padding:16px 20px; font-size:11px; line-height:1.8; }
+  .math-formula { font-family:'DM Serif Display',serif; font-style:italic; color:var(--gold);
+    font-size:14px; display:block; margin:6px 0; }
+
+  /* CHART */
+  .chart-wrap { position:relative; width:100%; }
+
+  /* ANIMATIONS */
+  @keyframes fadeUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+  @keyframes pulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.4; transform:scale(.8); } }
+
+  .divider { height:1px; background:linear-gradient(90deg,transparent,var(--border),transparent); margin:32px 0; }
+  .footer { margin-top:64px; padding-top:24px; border-top:1px solid var(--border);
+    display:flex; justify-content:space-between; color:var(--muted); font-size:10px; letter-spacing:2px; }
+  .watermark { position:fixed; bottom:20px; right:20px; font-family:'Bebas Neue',sans-serif;
+    font-size:11px; letter-spacing:3px; color:rgba(240,180,41,.15); z-index:0; pointer-events:none; }
+
+  .highlight-num { color:var(--gold); font-weight:700; }
+  .green-text { color:var(--green); } .red-text { color:var(--red); } .blue-text { color:var(--blue); }
+
+  @media (max-width:900px) {
+    .grid-5,.grid-4,.grid-3 { grid-template-columns:repeat(2,1fr); }
+    .grid-2 { grid-template-columns:1fr; }
+    .header { flex-direction:column; gap:16px; }
+    .header-left h1 { font-size:40px; }
+  }
+</style>
+</head>
+<body>
+<div class="page-wrap">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-left">
+      <div class="label">◈ Forensic Performance Audit</div>
+      <h1>MASTER TRADING<br><span>DASHBOARD</span></h1>
+    </div>
+    <div class="header-right">
+      <div class="trader-name">{{TRADER_NAME}}</div>
+      <div class="meta">ACCOUNT: {{ACCOUNT_ID}} &nbsp;|&nbsp; {{BROKER}}</div>
+      <div class="meta">INSTRUMENT: {{INSTRUMENT}}</div>
+      <div class="meta">PERIOD: {{PERIOD_START}} – {{PERIOD_END}} &nbsp;|&nbsp; {{TRADING_DAYS}} TRADING DAYS</div>
+      <div class="live-badge">GENERATED {{GENERATED_DATE}}</div>
+    </div>
+  </div>
+
+  <!-- PHASE 1: VITAL STATS -->
+  <div class="phase-label">◈ Phase 1 &nbsp; Executive Dashboard — Vital Statistics</div>
+
+  <div class="grid-5" style="margin-bottom:16px">
+    <div class="stat-card">
+      <div class="stat-label">Net Profit</div>
+      <div class="stat-value {{NET_PROFIT_COLOR}}">{{NET_PROFIT}}</div>
+      <div class="stat-sub">{{RETURN_PCT}}% on starting equity<br>Starting: {{STARTING_EQUITY}}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total Trades</div>
+      <div class="stat-value gold">{{TOTAL_TRADES}}</div>
+      <div class="stat-sub">{{TRADES_PER_DAY}} trades/day avg<br>{{INSTRUMENT}}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Win Rate</div>
+      <div class="stat-value green">{{WIN_RATE}}</div>
+      <div class="stat-sub">{{WINNERS}}W / {{LOSERS}}L<br>{{WIN_RATE_NOTE}}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Profit Factor</div>
+      <div class="stat-value gold">{{PROFIT_FACTOR}}</div>
+      <div class="stat-sub">Gross profit: {{GROSS_PROFIT}}<br>Gross loss: {{GROSS_LOSS}}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Max Drawdown</div>
+      <div class="stat-value red">{{MAX_DRAWDOWN}}</div>
+      <div class="stat-sub">{{MAX_DD_PCT}}% peak-to-trough<br>{{MAX_DD_NOTE}}</div>
+    </div>
+  </div>
+
+  <div class="grid-4" style="margin-bottom:16px">
+    <div class="stat-card">
+      <div class="stat-label">Expectancy (Avg R)</div>
+      <div class="stat-value gold">{{EXPECTANCY}}</div>
+      <div class="stat-sub">Per trade expected value<br><em>{{EXPECTANCY_FORMULA}}</em></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Annualised Sharpe</div>
+      <div class="stat-value green">{{SHARPE}}</div>
+      <div class="stat-sub">Daily Avg: {{DAILY_AVG_PNL}}<br>Daily Std Dev: {{DAILY_STD_PNL}}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Avg Winner</div>
+      <div class="stat-value green">{{AVG_WINNER}}</div>
+      <div class="stat-sub">Largest: {{MAX_WIN}}<br>{{AVG_WIN_NOTE}}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Avg Loser</div>
+      <div class="stat-value red">{{AVG_LOSER}}</div>
+      <div class="stat-sub">Largest: {{MAX_LOSS}}<br><span style="color:var(--red)">{{RISKRATIO_NOTE}}</span></div>
+    </div>
+  </div>
+
+  <!-- VULNERABILITY SCORECARD -->
+  <div class="phase-label" style="margin-top:32px">◈ Phase 1b &nbsp; Vulnerability Scorecard</div>
+  <div class="grid-2" style="margin-bottom:24px">
+    <div class="card">
+      <div class="card-title">Risk & Discipline Matrix</div>
+      {{SCORECARD_ROWS}}
+    </div>
+    <div class="card">
+      <div class="card-title">Asset Performance Matrix</div>
+      <table class="data-table">
+        <thead><tr><th>Metric</th><th>Value</th><th>Status</th></tr></thead>
+        <tbody>{{ASSET_MATRIX_ROWS}}</tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- EQUITY CURVE -->
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title">Cumulative Equity Curve — {{PERIOD_START}} to {{PERIOD_END}}</div>
+    <div class="chart-wrap" style="height:220px"><canvas id="equityChart"></canvas></div>
+  </div>
+
+  <!-- PHASE 2: STRATEGY -->
+  <div class="phase-label">◈ Phase 2 &nbsp; Strategy Reverse-Engineering</div>
+  <div class="grid-3" style="margin-bottom:16px">
+    <div class="card">
+      <div class="card-title">Trader Archetype Classification</div>
+      <div style="text-align:center; padding:16px 0">
+        <div style="font-family:'Bebas Neue',sans-serif; font-size:52px; color:var(--gold); letter-spacing:4px">{{ARCHETYPE}}</div>
+        <div style="font-size:10px; letter-spacing:3px; color:var(--muted); margin-top:4px">{{ARCHETYPE_SUB}}</div>
+      </div>
+      <div style="font-size:11px; color:var(--text); line-height:1.7">{{ARCHETYPE_DESCRIPTION}}</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Edge Identification</div>
+      {{EDGE_FINDINGS}}
+    </div>
+    <div class="card">
+      <div class="card-title">Fat-Tail Risk Analysis</div>
+      <div class="math-box" style="margin-bottom:12px">{{FAT_TAIL_MATH}}</div>
+      <div style="font-size:11px; color:var(--text); line-height:1.7">{{FAT_TAIL_TEXT}}</div>
+    </div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:16px">
+    <div class="card">
+      <div class="card-title">Order Type Profitability</div>
+      <table class="data-table">
+        <thead><tr><th>Order Type</th><th>Trades</th><th>Win Rate</th><th>Avg P&L</th><th>Total</th></tr></thead>
+        <tbody>{{ORDER_TYPE_ROWS}}</tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-title">Position Size P&L Matrix</div>
+      <table class="data-table">
+        <thead><tr><th>Size</th><th>Trades</th><th>Win Rate</th><th>Avg P&L</th><th>Net</th><th>Verdict</th></tr></thead>
+        <tbody>{{SIZE_MATRIX_ROWS}}</tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- PHASE 3: BEHAVIORAL -->
+  <div class="phase-label">◈ Phase 3 &nbsp; Behavioral Forensic Audit</div>
+  <div class="grid-2" style="margin-bottom:16px">
+    <div class="card">
+      <div class="card-title">Session Performance — Asia / London / New York</div>
+      <div class="session-bar">{{SESSION_BARS}}</div>
+      <div style="margin-top:16px; font-size:11px; color:var(--muted); line-height:1.7;
+        border-top:1px solid var(--border); padding-top:12px">{{SESSION_COMMENTARY}}</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Day-of-Week Expectancy</div>
+      <div class="dow-grid">{{DOW_CELLS}}</div>
+      <div style="margin-top:16px; font-size:11px; color:var(--muted); line-height:1.7;
+        border-top:1px solid var(--border); padding-top:12px">{{DOW_COMMENTARY}}</div>
+    </div>
+  </div>
+
+  <div class="grid-3" style="margin-bottom:16px">
+    <div class="card">
+      <div class="card-title">The "Revenge" Factor Analysis</div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px">
+        <div style="text-align:center; padding:16px; background:var(--surface2); border:1px solid var(--border)">
+          <div style="font-size:9px; letter-spacing:2px; color:var(--muted); margin-bottom:6px">POST-LOSS AVG SIZE</div>
+          <div style="font-family:'Bebas Neue',sans-serif; font-size:36px; color:var(--gold)">{{POST_LOSS_SIZE}}</div>
+        </div>
+        <div style="text-align:center; padding:16px; background:var(--surface2); border:1px solid var(--border)">
+          <div style="font-size:9px; letter-spacing:2px; color:var(--muted); margin-bottom:6px">BASELINE AVG SIZE</div>
+          <div style="font-family:'Bebas Neue',sans-serif; font-size:36px; color:var(--text)">{{BASELINE_SIZE}}</div>
+        </div>
+      </div>
+      {{REVENGE_FINDING}}
+    </div>
+    <div class="card">
+      <div class="card-title">Holding Pattern Analysis</div>
+      {{HOLDING_FINDING}}
+    </div>
+    <div class="card">
+      <div class="card-title">Loss Distribution & Outlier Risk</div>
+      {{LOSS_DISTRIBUTION}}
+    </div>
+  </div>
+
+  <!-- PHASE 4: MONTE CARLO -->
+  <div class="phase-label">◈ Phase 4 &nbsp; Statistical Forecasting — Monte Carlo Simulation (10,000 runs)</div>
+  <div class="math-box" style="margin-bottom:20px">
+    <div style="font-size:10px; letter-spacing:2px; color:var(--muted); margin-bottom:8px">SIMULATION PARAMETERS</div>
+    <span class="math-formula">{{MC_FORMULA_1}}</span>
+    <span class="math-formula">{{MC_FORMULA_2}}</span>
+    {{MC_PARAMS_TEXT}}
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title">{{YEAR}} Monthly Account Value Projection — 3-Scenario Monte Carlo</div>
+    <div class="scenario-legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div>Bull Case (P90)</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--gold)"></div>Base Case (P50)</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(255,77,109,.8)"></div>Bear Case (P10)</div>
+    </div>
+    <div class="chart-wrap" style="height:320px"><canvas id="scenarioChart"></canvas></div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title">Monthly Projected Account Balance — CFD Account (10,000 Monte Carlo Simulations)</div>
+    <table class="data-table">
+      <thead>
+        <tr><th>Month</th><th>Bear (P10)</th><th>Base (Median)</th><th>Bull (P90)</th><th>Monthly Gain (Base)</th><th>Note</th></tr>
+      </thead>
+      <tbody>{{SCENARIO_TABLE_ROWS}}</tbody>
+    </table>
+    <div style="margin-top:16px; display:grid; grid-template-columns:repeat(3,1fr); gap:12px">
+      {{SCENARIO_SUMMARY_BOXES}}
+    </div>
+  </div>
+
+  <!-- PHASE 5: RECOMMENDATIONS -->
+  <div class="phase-label">◈ Phase 5 &nbsp; Professional Recommendations</div>
+  {{RECOMMENDATION_CARDS}}
+
+  <div class="divider"></div>
+
+  <!-- CONCLUSION -->
+  <div class="card">
+    <div class="card-title">Audit Conclusion — Quantitative Verdict</div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:24px">
+      <div>
+        <div style="font-family:'DM Serif Display',serif; font-size:18px; color:var(--green); margin-bottom:12px">
+          {{CONCLUSION_POSITIVE_TITLE}}
+        </div>
+        <div style="font-size:11px; color:var(--text); line-height:1.8">{{CONCLUSION_POSITIVE_TEXT}}</div>
+      </div>
+      <div>
+        <div style="font-family:'DM Serif Display',serif; font-size:18px; color:var(--red); margin-bottom:12px">
+          {{CONCLUSION_RISK_TITLE}}
+        </div>
+        <div style="font-size:11px; color:var(--text); line-height:1.8">{{CONCLUSION_RISK_TEXT}}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div>FORENSIC AUDIT — {{TRADER_NAME}} &nbsp;|&nbsp; {{ACCOUNT_ID}}</div>
+    <div>GENERATED: {{GENERATED_DATE}} &nbsp;|&nbsp; MONTE CARLO: 10,000 SIMULATIONS</div>
+    <div>{{INSTRUMENT}} CFD &nbsp;|&nbsp; {{TOTAL_TRADES}} TRADES ANALYSED</div>
+  </div>
+</div>
+
+<div class="watermark">QUANTITATIVE RISK AUDIT</div>
+
+<script>
+// ===== EQUITY CURVE =====
+const equityCtx = document.getElementById('equityChart').getContext('2d');
+const equityLabels = {{EQUITY_LABELS}};
+const equityData   = {{EQUITY_DATA}};
+const startLine    = Array(equityData.length).fill({{STARTING_EQUITY_NUM}});
+
+new Chart(equityCtx, {
+  type: 'line',
+  data: {
+    labels: equityLabels,
+    datasets: [
+      { label:'Account Equity', data:equityData, borderColor:'#00d4a0',
+        backgroundColor:'rgba(0,212,160,.08)', borderWidth:2, fill:true, tension:.3,
+        pointBackgroundColor: equityData.map((v,i)=>i===equityData.length-1?'#f0b429':'#00d4a0'),
+        pointRadius: equityData.map((v,i)=>i===equityData.length-1?6:3) },
+      { label:'Starting Equity', data:startLine, borderColor:'rgba(90,106,126,.4)',
+        borderDash:[4,4], borderWidth:1, fill:false, pointRadius:0 }
+    ]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{display:false},
+      tooltip:{ backgroundColor:'#0d1117', borderColor:'#1e2835', borderWidth:1,
+        titleColor:'#5a6a7e', bodyColor:'#e8edf3',
+        callbacks:{ label: ctx=>`{{CURRENCY_SYMBOL}}${ctx.parsed.y.toFixed(2)}` } } },
+    scales:{
+      x:{ grid:{color:'rgba(30,40,53,.5)'}, ticks:{color:'#5a6a7e',font:{family:'Space Mono',size:10}} },
+      y:{ grid:{color:'rgba(30,40,53,.5)'},
+        ticks:{ color:'#5a6a7e', font:{family:'Space Mono',size:10},
+          callback: v=>'{{CURRENCY_SYMBOL}}'+v.toLocaleString() } }
+    }
+  }
+});
+
+// ===== SCENARIO CHART =====
+const scenCtx  = document.getElementById('scenarioChart').getContext('2d');
+const scMonths = {{SCENARIO_MONTHS_JS}};
+const scBear   = {{SCENARIO_BEAR_JS}};
+const scBase   = {{SCENARIO_BASE_JS}};
+const scBull   = {{SCENARIO_BULL_JS}};
+
+new Chart(scenCtx, {
+  type:'line',
+  data:{
+    labels: scMonths,
+    datasets:[
+      { label:'Bull (P90)', data:scBull, borderColor:'#00d4a0', backgroundColor:'rgba(0,212,160,.05)',
+        borderWidth:2, fill:'+1', tension:.4, pointRadius:4, pointBackgroundColor:'#00d4a0' },
+      { label:'Base (P50)', data:scBase, borderColor:'#f0b429', backgroundColor:'rgba(240,180,41,.08)',
+        borderWidth:2.5, fill:'+1', tension:.4, pointRadius:4, pointBackgroundColor:'#f0b429' },
+      { label:'Bear (P10)', data:scBear, borderColor:'rgba(255,77,109,.7)',
+        backgroundColor:'rgba(255,77,109,.03)', borderWidth:1.5, fill:false, tension:.4,
+        pointRadius:3, pointBackgroundColor:'rgba(255,77,109,.7)', borderDash:[4,2] }
+    ]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    interaction:{mode:'index', intersect:false},
+    plugins:{ legend:{display:false},
+      tooltip:{ backgroundColor:'#0d1117', borderColor:'#1e2835', borderWidth:1,
+        titleColor:'#5a6a7e', bodyColor:'#e8edf3',
+        callbacks:{ label: ctx=>`${ctx.dataset.label}: {{CURRENCY_SYMBOL}}${ctx.parsed.y?ctx.parsed.y.toLocaleString():'N/A'}` } } },
+    scales:{
+      x:{ grid:{color:'rgba(30,40,53,.5)'}, ticks:{color:'#5a6a7e',font:{family:'Space Mono',size:10}} },
+      y:{ grid:{color:'rgba(30,40,53,.5)'},
+        ticks:{ color:'#5a6a7e', font:{family:'Space Mono',size:10},
+          callback: v=>'{{CURRENCY_SYMBOL}}'+v.toLocaleString() } }
+    }
+  }
+});
+</script>
+</body>
+</html>

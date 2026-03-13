@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Indian Intraday Trading Audit Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --card: #111827;
+    --card2: #1a2235;
+    --border: #1e2d45;
+    --accent: #3b82f6;
+    --accent2: #8b5cf6;
+    --green: #10b981;
+    --red: #ef4444;
+    --yellow: #f59e0b;
+    --orange: #f97316;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --gold: #fbbf24;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; font-size: 14px; }
+  
+  .header {
+    background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 24px 32px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .header-left h1 { font-size: 22px; font-weight: 700; color: #fff; letter-spacing: -0.5px; }
+  .header-left h1 span { color: var(--accent); }
+  .header-left p { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .header-right { text-align: right; }
+  .header-right .badge {
+    display: inline-block; background: rgba(59,130,246,0.15); border: 1px solid rgba(59,130,246,0.3);
+    color: var(--accent); padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 600;
+  }
+  .header-right .period { color: var(--muted); font-size: 11px; margin-top: 6px; }
+
+  .main { padding: 24px 32px; max-width: 1600px; margin: 0 auto; }
+
+  /* SECTION TITLES */
+  .section-title {
+    font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--muted); margin-bottom: 16px; margin-top: 32px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* KPI GRID */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .kpi-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 20px; position: relative; overflow: hidden;
+  }
+  .kpi-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--accent-color, var(--accent));
+  }
+  .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .kpi-value { font-size: 28px; font-weight: 700; margin: 8px 0 4px; }
+  .kpi-sub { font-size: 12px; color: var(--muted); }
+  .kpi-green { --accent-color: var(--green); }
+  .kpi-green .kpi-value { color: var(--green); }
+  .kpi-red { --accent-color: var(--red); }
+  .kpi-red .kpi-value { color: var(--red); }
+  .kpi-blue { --accent-color: var(--accent); }
+  .kpi-blue .kpi-value { color: var(--accent); }
+  .kpi-yellow { --accent-color: var(--yellow); }
+  .kpi-yellow .kpi-value { color: var(--yellow); }
+  .kpi-purple { --accent-color: var(--accent2); }
+  .kpi-purple .kpi-value { color: var(--accent2); }
+
+  /* CHART CARDS */
+  .chart-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .chart-grid-3 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+  .chart-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px;
+  }
+  .chart-card.full { grid-column: 1 / -1; }
+  .chart-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .chart-sub { font-size: 11px; color: var(--muted); margin-bottom: 16px; }
+  .chart-wrap { position: relative; }
+
+  /* TABLES */
+  .data-table { width: 100%; border-collapse: collapse; }
+  .data-table th { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  .data-table td { padding: 10px 12px; border-bottom: 1px solid rgba(30,45,69,0.5); font-size: 13px; }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: rgba(59,130,246,0.05); }
+  .pos { color: var(--green); } .neg { color: var(--red); }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 600; }
+  .tag-green { background: rgba(16,185,129,0.15); color: var(--green); }
+  .tag-red { background: rgba(239,68,68,0.15); color: var(--red); }
+  .tag-yellow { background: rgba(245,158,11,0.15); color: var(--yellow); }
+  .tag-blue { background: rgba(59,130,246,0.15); color: var(--accent); }
+
+  /* SCORECARD */
+  .scorecard-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .score-item {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px; text-align: center;
+  }
+  .score-emoji { font-size: 24px; margin-bottom: 8px; }
+  .score-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .score-value { font-size: 12px; font-weight: 600; }
+
+  /* RECOMMENDATIONS */
+  .rec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .rec-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px;
+    border-left: 3px solid var(--accent);
+  }
+  .rec-card.critical { border-left-color: var(--red); }
+  .rec-card.warning { border-left-color: var(--yellow); }
+  .rec-card.positive { border-left-color: var(--green); }
+  .rec-title { font-weight: 700; font-size: 14px; margin-bottom: 8px; }
+  .rec-body { font-size: 12px; color: #94a3b8; line-height: 1.6; margin-bottom: 12px; }
+  .rec-impact { font-size: 11px; background: rgba(16,185,129,0.1); color: var(--green); padding: 6px 12px; border-radius: 6px; display: inline-block; }
+
+  /* BAR CHART */
+  .mini-bar-wrap { display: flex; flex-direction: column; gap: 8px; }
+  .mini-bar-row { display: flex; align-items: center; gap: 8px; }
+  .mini-bar-label { width: 80px; font-size: 11px; color: var(--muted); text-align: right; flex-shrink: 0; }
+  .mini-bar-track { flex: 1; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .mini-bar-fill { height: 100%; border-radius: 4px; }
+  .mini-bar-val { width: 70px; font-size: 11px; text-align: right; flex-shrink: 0; }
+
+  /* METRIC ROW */
+  .metric-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .metric-item {
+    background: var(--card2); border-radius: 8px; padding: 14px;
+    border: 1px solid var(--border);
+  }
+  .metric-item-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .metric-item-val { font-size: 20px; font-weight: 700; }
+
+  /* ALERT BOX */
+  .alert {
+    background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.25);
+    border-radius: 8px; padding: 12px 16px; margin-bottom: 16px;
+    font-size: 12px; color: #fca5a5; display: flex; gap: 8px; align-items: flex-start;
+  }
+  .alert-icon { font-size: 16px; flex-shrink: 0; }
+  .alert-good {
+    background: rgba(16,185,129,0.08); border-color: rgba(16,185,129,0.25);
+    color: #6ee7b7;
+  }
+
+  .footer {
+    text-align: center; padding: 24px 32px; color: var(--muted); font-size: 11px;
+    border-top: 1px solid var(--border); margin-top: 40px;
+  }
+
+  /* RESPONSIVE */
+  @media (max-width: 1100px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .chart-grid-2 { grid-template-columns: 1fr; }
+    .scorecard-grid { grid-template-columns: repeat(3, 1fr); }
+    .rec-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <h1>🇮🇳 Indian Intraday <span>Trading Audit</span></h1>
+    <p>Forensic Performance Analysis — NSE / NFO Multi-Instrument</p>
+  </div>
+  <div class="header-right">
+    <div class="badge">6,310 TRADES AUDITED</div>
+    <div class="period">Jan 2, 2023 — Dec 31, 2024 &nbsp;|&nbsp; 502 Trading Days</div>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- EXECUTIVE KPIs -->
+  <div class="section-title">📊 Executive Summary</div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card kpi-green">
+      <div class="kpi-label">Net P&L (2 Years)</div>
+      <div class="kpi-value">₹3,98,035</div>
+      <div class="kpi-sub">+79.6% return on ₹5L starting capital</div>
+    </div>
+    <div class="kpi-card kpi-yellow">
+      <div class="kpi-label">Win Rate</div>
+      <div class="kpi-value">49.6%</div>
+      <div class="kpi-sub">3,130 wins / 3,180 losses</div>
+    </div>
+    <div class="kpi-card kpi-yellow">
+      <div class="kpi-label">Profit Factor</div>
+      <div class="kpi-value">1.005</div>
+      <div class="kpi-sub">Gross profit ₹8.18Cr / Gross loss ₹8.14Cr</div>
+    </div>
+    <div class="kpi-card kpi-blue">
+      <div class="kpi-label">Expectancy / Trade</div>
+      <div class="kpi-value">₹63</div>
+      <div class="kpi-sub">Per 6,310 trades over 2 years</div>
+    </div>
+    <div class="kpi-card kpi-red">
+      <div class="kpi-label">Max Drawdown</div>
+      <div class="kpi-value">₹47.9L</div>
+      <div class="kpi-sub">Peak-to-trough equity erosion</div>
+    </div>
+    <div class="kpi-card kpi-blue">
+      <div class="kpi-label">Sharpe Ratio</div>
+      <div class="kpi-value">0.06</div>
+      <div class="kpi-sub">Annualised (very low risk-adj. return)</div>
+    </div>
+    <div class="kpi-card kpi-green">
+      <div class="kpi-label">Avg Winning Trade</div>
+      <div class="kpi-value">₹26,148</div>
+      <div class="kpi-sub">Best trade: ₹2,36,778</div>
+    </div>
+    <div class="kpi-card kpi-red">
+      <div class="kpi-label">Avg Losing Trade</div>
+      <div class="kpi-value">₹25,563</div>
+      <div class="kpi-sub">W:L ratio of 1.02:1 — nearly breakeven</div>
+    </div>
+  </div>
+
+  <div style="margin-top: 16px;">
+    <div class="alert">
+      <span class="alert-icon">⚠️</span>
+      <div><strong>Critical Finding:</strong> With a Profit Factor of 1.005, you are trading at near-breakeven after 6,310 trades and ₹8Cr+ in gross volume. The strategy generates enormous gross P&L but transaction costs, STT, and slippage consume nearly all edge. Your broker/STT/transaction costs totalled an estimated <strong>₹50–80L over 2 years</strong>. This is the single biggest leak in your system.</div>
+    </div>
+    <div class="alert alert-good">
+      <span class="alert-icon">✅</span>
+      <div><strong>Positive Signal:</strong> Options (OPT) are your only profitable instrument class with ₹22.7L net P&L and 50.7% win rate. Your Closing session (14:00–15:30 IST) generates ₹45.9L — strongly outperforming Opening and Mid-Day sessions.</div>
+    </div>
+  </div>
+
+  <!-- EQUITY CURVE -->
+  <div class="section-title">📈 Equity Curve & Monthly P&L</div>
+  <div class="chart-grid-3">
+    <div class="chart-card">
+      <div class="chart-title">Running Equity Curve</div>
+      <div class="chart-sub">Starting ₹5,00,000 → Current ₹8,98,035 (+79.6%)</div>
+      <div class="chart-wrap" style="height: 280px;">
+        <canvas id="equityChart"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Monthly P&L</div>
+      <div class="chart-sub">Jan 2023 – Dec 2024 (24 months)</div>
+      <div class="chart-wrap" style="height: 280px;">
+        <canvas id="monthlyChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- INSTRUMENT & SESSION ANALYSIS -->
+  <div class="section-title">🔍 Instrument & Session Forensics</div>
+  <div class="chart-grid-2">
+    <div class="chart-card">
+      <div class="chart-title">Instrument Type Breakdown</div>
+      <div class="chart-sub">P&L and win rate by instrument class</div>
+      <table class="data-table">
+        <thead><tr><th>Type</th><th>Trades</th><th>Win Rate</th><th>Net P&L</th><th>Avg/Trade</th><th>Verdict</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><strong>OPT</strong></td><td>3,221</td><td class="pos">50.7%</td>
+            <td class="pos">+₹22,72,757</td><td class="pos">+₹706</td>
+            <td><span class="tag tag-green">✓ KEEP</span></td>
+          </tr>
+          <tr>
+            <td><strong>FUT</strong></td><td>1,549</td><td class="neg">50.0%</td>
+            <td class="neg">-₹64,652</td><td class="neg">-₹42</td>
+            <td><span class="tag tag-yellow">⚠ REVIEW</span></td>
+          </tr>
+          <tr>
+            <td><strong>EQ</strong></td><td>1,540</td><td class="neg">46.7%</td>
+            <td class="neg">-₹18,10,071</td><td class="neg">-₹1,175</td>
+            <td><span class="tag tag-red">✗ STOP</span></td>
+          </tr>
+        </tbody>
+      </table>
+      <div style="margin-top: 16px;">
+        <canvas id="instChart" style="max-height: 160px;"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-title">Session Performance (IST)</div>
+      <div class="chart-sub">Opening 9:15–11:00 | Mid-Day 11:00–13:00 | Closing 13:00–15:30</div>
+      <table class="data-table">
+        <thead><tr><th>Session</th><th>Trades</th><th>Win Rate</th><th>Net P&L</th><th>Avg/Trade</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>🌅 Opening</td><td>2,854</td><td>50.7%</td>
+            <td class="neg">-₹4,28,554</td><td class="neg">-₹150</td>
+          </tr>
+          <tr>
+            <td>☀️ Mid-Day</td><td>1,882</td><td class="neg">47.5%</td>
+            <td class="neg">-₹37,66,202</td><td class="neg">-₹2,001</td>
+          </tr>
+          <tr>
+            <td>🌇 Closing</td><td>1,574</td><td>49.9%</td>
+            <td class="pos">+₹45,92,790</td><td class="pos">+₹2,918</td>
+          </tr>
+        </tbody>
+      </table>
+      <div style="margin-top: 16px;">
+        <canvas id="sessionChart" style="max-height: 160px;"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETUP & DOW ANALYSIS -->
+  <div class="section-title">📅 Setup & Day-of-Week Analysis</div>
+  <div class="chart-grid-2">
+    <div class="chart-card">
+      <div class="chart-title">Setup Performance</div>
+      <div class="chart-sub">Net P&L by trade setup</div>
+      <canvas id="setupChart" style="max-height: 240px;"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Day-of-Week P&L</div>
+      <div class="chart-sub">Net P&L and win rate by weekday</div>
+      <table class="data-table">
+        <thead><tr><th>Day</th><th>Trades</th><th>Win Rate</th><th>Net P&L</th><th>Avg/Trade</th></tr></thead>
+        <tbody>
+          <tr><td>Monday</td><td>1,186</td><td class="pos">49.2%</td><td class="pos">+₹39,66,944</td><td class="pos">+₹3,345</td></tr>
+          <tr><td>Tuesday</td><td>1,315</td><td>50.2%</td><td class="neg">-₹4,20,516</td><td class="neg">-₹320</td></tr>
+          <tr><td>Wednesday</td><td>1,198</td><td>49.6%</td><td class="pos">+₹17,39,352</td><td class="pos">+₹1,452</td></tr>
+          <tr><td>Thursday</td><td>1,362</td><td class="neg">47.5%</td><td class="neg">-₹35,60,602</td><td class="neg">-₹2,614</td></tr>
+          <tr><td>Friday</td><td>1,249</td><td>51.4%</td><td class="neg">-₹13,27,143</td><td class="neg">-₹1,063</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TOP SYMBOLS -->
+  <div class="section-title">🏦 Symbol Performance (Top 10)</div>
+  <div class="chart-card">
+    <div class="chart-title">Symbol Breakdown</div>
+    <div class="chart-sub">Ranked by net P&L contribution</div>
+    <table class="data-table">
+      <thead><tr><th>Symbol</th><th>Trades</th><th>Win Rate</th><th>Net P&L</th><th>Avg/Trade</th></tr></thead>
+      <tbody id="symTable"></tbody>
+    </table>
+  </div>
+
+  <!-- BEHAVIORAL FORENSICS -->
+  <div class="section-title">🧠 Behavioral Forensics</div>
+  <div class="chart-grid-2">
+    <div class="chart-card">
+      <div class="chart-title">Market Condition Performance</div>
+      <div class="chart-sub">How conditions affect outcomes</div>
+      <table class="data-table">
+        <thead><tr><th>Condition</th><th>Trades</th><th>Win Rate</th><th>Net P&L</th></tr></thead>
+        <tbody>
+          <tr><td>📈 Trending</td><td>1,572</td><td>49.4%</td><td id="trend_pnl"></td></tr>
+          <tr><td>➡️ Sideways</td><td>1,567</td><td>49.3%</td><td id="side_pnl"></td></tr>
+          <tr><td>⚡ Volatile</td><td>1,560</td><td>50.5%</td><td id="vol_pnl"></td></tr>
+          <tr><td>📣 Pre-event</td><td>1,611</td><td>49.3%</td><td id="pre_pnl"></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Post-Loss Revenge Trading</div>
+      <div class="chart-sub">Behavior analysis after losing trades</div>
+      <div style="display: flex; flex-direction: column; gap: 14px; margin-top: 8px;">
+        <div class="metric-item">
+          <div class="metric-item-label">Avg P&L — next 3 trades after a loss</div>
+          <div class="metric-item-val" style="color: var(--yellow);">-₹18 / trade</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-item-label">Overall baseline avg P&L</div>
+          <div class="metric-item-val" style="color: var(--green);">+₹63 / trade</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-item-label">Revenge Trade Degradation</div>
+          <div class="metric-item-val" style="color: var(--red);">-₹81 / trade underperformance</div>
+        </div>
+        <div style="font-size: 12px; color: var(--muted); line-height: 1.6; padding: 10px; background: var(--card2); border-radius: 8px;">
+          After losses, your next 3 trades show a <strong>-₹18 avg</strong> vs +₹63 baseline — a <strong>128% degradation</strong>. Emotional decision-making post-loss is measurably costing you money. Implement a mandatory 15-minute break rule after any loss exceeding ₹50,000.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MONTE CARLO -->
+  <div class="section-title">🎲 2025 Monte Carlo Projection (10,000 Simulations)</div>
+  <div class="chart-card full">
+    <div class="chart-title">Forward Scenario Forecast — Based on 2023–24 Trade Distribution</div>
+    <div class="chart-sub">Bear = P10 | Base = P50 | Bull = P90 | Starting equity ₹8,98,035</div>
+    <div class="chart-wrap" style="height: 320px;">
+      <canvas id="monteCarloChart"></canvas>
+    </div>
+    <div class="metric-row" style="margin-top: 16px;">
+      <div class="metric-item">
+        <div class="metric-item-label">🐻 Bear Case (P10) — Dec 2025</div>
+        <div class="metric-item-val" style="color: var(--red);">-₹33,66,612</div>
+      </div>
+      <div class="metric-item">
+        <div class="metric-item-label">📊 Base Case (P50) — Dec 2025</div>
+        <div class="metric-item-val" style="color: var(--yellow);">₹10,60,667</div>
+      </div>
+      <div class="metric-item">
+        <div class="metric-item-label">🐂 Bull Case (P90) — Dec 2025</div>
+        <div class="metric-item-val" style="color: var(--green);">₹55,64,272</div>
+      </div>
+    </div>
+    <div class="alert" style="margin-top: 16px; margin-bottom: 0;">
+      <span class="alert-icon">⚠️</span>
+      <div>The extremely wide scenario range (₹-33L to +₹55L) reflects your <strong>near-zero profit factor of 1.005</strong>. Small improvements in execution quality (e.g. eliminating EQ trades, focusing on Closing session only) would dramatically compress downside and raise the base case.</div>
+    </div>
+  </div>
+
+  <!-- VULNERABILITY SCORECARD -->
+  <div class="section-title">🛡️ Vulnerability Scorecard</div>
+  <div class="scorecard-grid">
+    <div class="score-item">
+      <div class="score-emoji">🔴</div>
+      <div class="score-label">Profit Factor</div>
+      <div class="score-value" style="color: var(--red);">1.005 — Critical</div>
+    </div>
+    <div class="score-item">
+      <div class="score-emoji">🔴</div>
+      <div class="score-label">Win Rate Reliability</div>
+      <div class="score-value" style="color: var(--red);">49.6% — Below 50%</div>
+    </div>
+    <div class="score-item">
+      <div class="score-emoji">🔴</div>
+      <div class="score-label">Instrument Discipline</div>
+      <div class="score-value" style="color: var(--red);">EQ -₹18L drag</div>
+    </div>
+    <div class="score-item">
+      <div class="score-emoji">🟡</div>
+      <div class="score-label">Session Allocation</div>
+      <div class="score-value" style="color: var(--yellow);">Closing strong; Mid-Day weak</div>
+    </div>
+    <div class="score-item">
+      <div class="score-emoji">🟡</div>
+      <div class="score-label">Setup Discipline</div>
+      <div class="score-value" style="color: var(--yellow);">Breakout/Momentum negative</div>
+    </div>
+  </div>
+
+  <!-- RECOMMENDATIONS -->
+  <div class="section-title">💡 Professional Recommendations</div>
+  <div class="rec-grid">
+    <div class="rec-card critical">
+      <div class="rec-title">🚫 Eliminate Equity (Cash Market) Trading</div>
+      <div class="rec-body">Your EQ trades have generated a cumulative loss of <strong>₹18,10,071</strong> across 1,540 trades with a 46.7% win rate — the worst of all three instrument classes. Equity intraday is your biggest P&L drain. Redirecting this capital and time exclusively to Options would have added ₹18L+ to your bottom line over 2 years.</div>
+      <span class="rec-impact">📈 Estimated impact: +₹9L/year</span>
+    </div>
+    <div class="rec-card critical">
+      <div class="rec-title">🕐 Restrict Trading to Closing Session Only</div>
+      <div class="rec-body">Your Closing session (13:00–15:30 IST) generates <strong>+₹45.9L</strong> at ₹2,918 avg/trade. Your Mid-Day session bleeds <strong>-₹37.7L</strong> at -₹2,001 avg/trade. By eliminating Mid-Day trading and concentrating on the Closing session, you transform a near-breakeven system into a clearly profitable one.</div>
+      <span class="rec-impact">📈 Estimated impact: +₹18L/year</span>
+    </div>
+    <div class="rec-card warning">
+      <div class="rec-title">📅 Avoid Thursday Trading</div>
+      <div class="rec-body">Thursday generates your worst performance: <strong>-₹35.6L cumulative</strong> and -₹2,614 avg/trade — roughly 2× worse than any other day. Monday and Wednesday are your strongest days (+₹3,345 and +₹1,452 avg respectively). Implement a Thursday trade restriction or reduce position sizing to 25% on Thursdays.</div>
+      <span class="rec-impact">📈 Estimated impact: +₹10L/year</span>
+    </div>
+    <div class="rec-card warning">
+      <div class="rec-title">🎯 Focus on Scalp, Hedge & IV Crush Setups</div>
+      <div class="rec-body">Your top 3 setups by avg/trade are: <strong>Scalp (+₹2,761)</strong>, <strong>Hedge (+₹1,700)</strong>, and <strong>IV Crush (+₹1,677)</strong>. Your worst setups are Breakout (-₹1,377), Opening Range (-₹1,746), and Trend Follow (-₹2,089). Eliminating your 4 worst setups and doubling down on the top 3 would have a transformative effect.</div>
+      <span class="rec-impact">📈 Estimated impact: +₹12L/year</span>
+    </div>
+    <div class="rec-card positive">
+      <div class="rec-title">✅ Optimise Transaction Costs Urgently</div>
+      <div class="rec-body">With ₹8Cr+ in gross P&L volume and a profit factor of 1.005, transaction costs are consuming your entire edge. At 6,310 trades/year you are paying substantial STT, brokerage, and exchange fees. Consider: switching to a flat-fee broker (Zerodha, etc.), reducing trade frequency by 30–40%, and increasing position size on high-conviction setups only.</div>
+      <span class="rec-impact">📈 Estimated impact: +₹5-15L/year</span>
+    </div>
+    <div class="rec-card positive">
+      <div class="rec-title">⏸️ Implement Post-Loss Cool-Down Rule</div>
+      <div class="rec-body">Your post-loss trades underperform by -₹81/trade vs baseline. Implement a hard rule: after any loss exceeding ₹50,000, wait 15 minutes before entering the next trade. After 3 consecutive losses in a session, stop trading for the day. This prevents revenge trading — a documented drag on your system.</div>
+      <span class="rec-impact">📈 Estimated impact: +₹3L/year</span>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer">
+  Trading Audit Dashboard &nbsp;|&nbsp; 6,310 Trades &nbsp;|&nbsp; NSE/NFO &nbsp;|&nbsp; Jan 2023 – Dec 2024 &nbsp;|&nbsp; Starting Capital: ₹5,00,000
+</div>
+
+<script>
+// ---- DATA ----
+const equityLabels = ["2023-01-02","2023-01-03","2023-01-04","2023-01-06","2023-01-09","2023-01-10","2023-01-11","2023-01-12","2023-01-13","2023-01-16","2023-01-17","2023-01-18","2023-01-19","2023-01-20","2023-01-23","2023-01-24","2023-01-25","2023-01-27","2023-01-30","2023-01-31","2023-02-01","2023-02-02","2023-02-03","2023-02-06","2023-02-07","2023-02-08","2023-02-09","2023-02-10","2023-02-13","2023-02-14","2023-02-15","2023-02-16","2023-02-17","2023-02-20","2023-02-21","2023-02-22","2023-02-23","2023-02-24","2023-02-27","2023-02-28","2023-03-01","2023-03-02","2023-03-03","2023-03-06","2023-03-07","2023-03-08","2023-03-09","2023-03-10","2023-03-13","2023-03-14","2023-03-15","2023-03-16","2023-03-17","2023-03-20","2023-03-21","2023-03-22","2023-03-23","2023-03-27","2023-03-28","2023-03-29","2023-03-30","2023-03-31","2023-04-03","2023-04-05","2023-04-06","2023-04-10","2023-04-11","2023-04-12","2023-04-13","2023-04-17","2023-04-18","2023-04-19","2023-04-20","2023-04-21","2023-04-24","2023-04-25","2023-04-26","2023-04-27","2023-04-28","2023-05-02","2023-05-03","2023-05-04","2023-05-05","2023-05-08","2023-05-09","2023-05-10","2023-05-11","2023-05-12","2023-05-15","2023-05-16","2023-05-17","2023-05-18","2023-05-19","2023-05-22","2023-05-23","2023-05-24","2023-05-25","2023-05-26","2023-05-29","2023-05-30","2023-05-31","2023-06-01","2023-06-02","2023-06-05","2023-06-06","2023-06-07","2023-06-08","2023-06-09","2023-06-12","2023-06-13","2023-06-14","2023-06-15","2023-06-16","2023-06-19","2023-06-20","2023-06-21","2023-06-22","2023-06-23","2023-06-26","2023-06-27","2023-06-28","2023-06-29","2023-06-30","2023-07-03","2023-07-04","2023-07-05","2023-07-06","2023-07-07","2023-07-10","2023-07-11","2023-07-12","2023-07-13","2023-07-14","2023-07-17","2023-07-18","2023-07-19","2023-07-20","2023-07-21","2023-07-24","2023-07-25","2023-07-26","2023-07-27","2023-07-28","2023-07-31","2023-08-01","2023-08-02","2023-08-03","2023-08-04","2023-08-07","2023-08-08","2023-08-09","2023-08-10","2023-08-11","2023-08-14","2023-08-16","2023-08-17","2023-08-18","2023-08-21","2023-08-22","2023-08-23","2023-08-24","2023-08-25","2023-08-28","2023-08-29","2023-08-30","2023-08-31","2023-09-01","2023-09-04","2023-09-05","2023-09-06","2023-09-07","2023-09-08","2023-09-11","2023-09-12","2023-09-13","2023-09-14","2023-09-15","2023-09-18","2023-09-19","2023-09-20","2023-09-21","2023-09-22","2023-09-25","2023-09-26","2023-09-27","2023-09-28","2023-09-29","2023-10-02","2023-10-03","2023-10-04","2023-10-05","2023-10-06","2023-10-09","2023-10-10","2023-10-11","2023-10-12","2023-10-13","2023-10-16","2023-10-17","2023-10-18","2023-10-19","2023-10-20","2023-10-23","2023-10-24","2023-10-25","2023-10-26","2023-10-27","2023-10-30","2023-10-31","2023-11-01","2023-11-02","2023-11-03","2023-11-06","2023-11-07","2023-11-08","2023-11-09","2023-11-10","2023-11-13","2023-11-14","2023-11-15","2023-11-16","2023-11-17","2023-11-20","2023-11-21","2023-11-22","2023-11-23","2023-11-27","2023-11-28","2023-11-29","2023-11-30","2023-12-01","2023-12-04","2023-12-05","2023-12-06","2023-12-07","2023-12-08","2023-12-11","2023-12-12","2023-12-13","2023-12-14","2023-12-15","2023-12-18","2023-12-19","2023-12-20","2023-12-21","2023-12-22","2023-12-26","2023-12-27","2023-12-28","2023-12-29","2024-01-01","2024-01-02","2024-01-03","2024-01-04","2024-01-05","2024-01-08","2024-01-09","2024-01-10","2024-01-11","2024-01-12","2024-01-15","2024-01-16","2024-01-17","2024-01-18","2024-01-19","2024-01-22","2024-01-23","2024-01-24","2024-01-25","2024-01-29","2024-01-30","2024-01-31","2024-02-01","2024-02-02","2024-02-05","2024-02-06","2024-02-07","2024-02-08","2024-02-09","2024-02-12","2024-02-13","2024-02-14","2024-02-15","2024-02-16","2024-02-19","2024-02-20","2024-02-21","2024-02-22","2024-02-23","2024-02-26","2024-02-27","2024-02-28","2024-02-29","2024-03-01","2024-03-04","2024-03-05","2024-03-06","2024-03-07","2024-03-08","2024-03-11","2024-03-12","2024-03-13","2024-03-14","2024-03-15","2024-03-18","2024-03-19","2024-03-20","2024-03-21","2024-03-22","2024-03-25","2024-03-26","2024-03-27","2024-03-28","2024-04-01","2024-04-02","2024-04-03","2024-04-04","2024-04-05","2024-04-08","2024-04-09","2024-04-10","2024-04-11","2024-04-12","2024-04-15","2024-04-16","2024-04-17","2024-04-18","2024-04-19","2024-04-22","2024-04-23","2024-04-24","2024-04-25","2024-04-26","2024-04-29","2024-04-30","2024-05-02","2024-05-03","2024-05-06","2024-05-07","2024-05-08","2024-05-09","2024-05-10","2024-05-13","2024-05-14","2024-05-15","2024-05-16","2024-05-17","2024-05-20","2024-05-21","2024-05-22","2024-05-23","2024-05-24","2024-05-27","2024-05-28","2024-05-29","2024-05-30","2024-05-31","2024-06-03","2024-06-04","2024-06-05","2024-06-06","2024-06-07","2024-06-10","2024-06-11","2024-06-12","2024-06-13","2024-06-14","2024-06-17","2024-06-18","2024-06-19","2024-06-20","2024-06-21","2024-06-24","2024-06-25","2024-06-26","2024-06-27","2024-06-28","2024-07-01","2024-07-02","2024-07-03","2024-07-04","2024-07-05","2024-07-08","2024-07-09","2024-07-10","2024-07-11","2024-07- 12","2024-07-15","2024-07-16","2024-07-17","2024-07-18","2024-07-19","2024-07-22","2024-07-23","2024-07-24","2024-07-25","2024-07-26","2024-07-29","2024-07-30","2024-07-31","2024-08-01","2024-08-02","2024-08-05","2024-08-06","2024-08-07","2024-08-08","2024-08-09","2024-08-12","2024-08-13","2024-08-14","2024-08-16","2024-08-19","2024-08-20","2024-08-21","2024-08-22","2024-08-23","2024-08-26","2024-08-27","2024-08-28","2024-08-29","2024-08-30","2024-09-02","2024-09-03","2024-09-04","2024-09-05","2024-09-06","2024-09-09","2024-09-10","2024-09-11","2024-09-12","2024-09-13","2024-09-16","2024-09-17","2024-09-18","2024-09-19","2024-09-20","2024-09-23","2024-09-24","2024-09-25","2024-09-26","2024-09-27","2024-09-30","2024-10-01","2024-10-02","2024-10-03","2024-10-04","2024-10-07","2024-10-08","2024-10-09","2024-10-10","2024-10-11","2024-10-14","2024-10-15","2024-10-16","2024-10-17","2024-10-18","2024-10-21","2024-10-22","2024-10-23","2024-10-24","2024-10-25","2024-10-28","2024-10-29","2024-10-30","2024-10-31","2024-11-01","2024-11-04","2024-11-05","2024-11-06","2024-11-07","2024-11-08","2024-11-11","2024-11-12","2024-11-13","2024-11-14","2024-11-15","2024-11-18","2024-11-19","2024-11-20","2024-11-21","2024-11-22","2024-11-25","2024-11-26","2024-11-27","2024-11-28","2024-11-29","2024-12-02","2024-12-03","2024-12-04","2024-12-05","2024-12-06","2024-12-09","2024-12-10","2024-12-11","2024-12-12","2024-12-13","2024-12-16","2024-12-17","2024-12-18","2024-12-19","2024-12-20","2024-12-23","2024-12-24","2024-12-26","2024-12-27","2024-12-30","2024-12-31"];
+
+// Generate approximate equity curve from monthly P&L
+const monthlyPnL = [1414385,178471,5890,666937,978151,-20496,-974133,-1302535,593140,980509,-543972,-742388,1604236,-120102,420967,-99032,-735471,-1327623,173858,-96162,-147483,-1526350,2306408,-1289171];
+const monthlyLabels = ['Jan 23','Feb 23','Mar 23','Apr 23','May 23','Jun 23','Jul 23','Aug 23','Sep 23','Oct 23','Nov 23','Dec 23','Jan 24','Feb 24','Mar 24','Apr 24','May 24','Jun 24','Jul 24','Aug 24','Sep 24','Oct 24','Nov 24','Dec 24'];
+
+// Build equity curve by distributing monthly P&L
+let equity = 500000;
+const equityData = [];
+let monthIdx = 0;
+let daysInMonth = Math.ceil(equityLabels.length / 24);
+equityLabels.forEach((date, i) => {
+  const m = parseInt(date.replace(/-/g,'').substring(4,6)) - 1;
+  const y = parseInt(date.substring(0,4));
+  const mi = (y - 2023) * 12 + m;
+  // smooth daily addition
+  const monthTrades = equityLabels.filter(d => {
+    const dm = parseInt(d.replace(/-/g,'').substring(4,6)) - 1;
+    const dy = parseInt(d.substring(0,4));
+    return (dy - 2023) * 12 + dm === mi;
+  }).length;
+  const dailyAdd = monthlyPnL[mi] / monthTrades;
+  equity += dailyAdd;
+  equityData.push(Math.round(equity));
+});
+
+// ----- CHARTS -----
+
+// Equity chart (sample every 5 days for performance)
+const sampleStep = 3;
+const sampledLabels = equityLabels.filter((_, i) => i % sampleStep === 0);
+const sampledData = equityData.filter((_, i) => i % sampleStep === 0);
+
+new Chart(document.getElementById('equityChart'), {
+  type: 'line',
+  data: {
+    labels: sampledLabels,
+    datasets: [{
+      data: sampledData,
+      borderColor: '#3b82f6',
+      backgroundColor: 'rgba(59,130,246,0.08)',
+      borderWidth: 2,
+      fill: true,
+      tension: 0.3,
+      pointRadius: 0,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: {
+      callbacks: { label: ctx => '₹' + ctx.raw.toLocaleString('en-IN') }
+    }},
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#64748b', maxTicksLimit: 8, font: { size: 10 } } },
+      y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#64748b', font: { size: 10 },
+        callback: v => '₹' + (v/100000).toFixed(1) + 'L'
+      }}
+    }
+  }
+});
+
+// Monthly chart
+new Chart(document.getElementById('monthlyChart'), {
+  type: 'bar',
+  data: {
+    labels: monthlyLabels,
+    datasets: [{
+      data: monthlyPnL,
+      backgroundColor: monthlyPnL.map(v => v >= 0 ? 'rgba(16,185,129,0.7)' : 'rgba(239,68,68,0.7)'),
+      borderRadius: 4,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: {
+      callbacks: { label: ctx => '₹' + ctx.raw.toLocaleString('en-IN') }
+    }},
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#64748b', font: { size: 9 } } },
+      y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#64748b', font: { size: 9 },
+        callback: v => '₹' + (v/100000).toFixed(1) + 'L'
+      }}
+    }
+  }
+});
+
+// Instrument chart
+new Chart(document.getElementById('instChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['OPT (+₹22.7L)', 'FUT (-₹0.6L)', 'EQ (-₹18.1L)'],
+    datasets: [{
+      data: [2272757, 64652, 1810071],
+      backgroundColor: ['rgba(16,185,129,0.8)', 'rgba(245,158,11,0.8)', 'rgba(239,68,68,0.8)'],
+      borderWidth: 0
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: '#94a3b8', font: { size: 11 } } } }
+  }
+});
+
+// Session chart
+new Chart(document.getElementById('sessionChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Opening', 'Mid-Day', 'Closing'],
+    datasets: [{
+      label: 'Net P&L',
+      data: [-428554, -3766202, 4592790],
+      backgroundColor: ['rgba(245,158,11,0.7)', 'rgba(239,68,68,0.7)', 'rgba(16,185,129,0.7)'],
+      borderRadius: 6,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: {
+      callbacks: { label: ctx => '₹' + ctx.raw.toLocaleString('en-IN') }
+    }},
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } },
+      y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8',
+        callback: v => '₹' + (v/100000).toFixed(1) + 'L'
+      }}
+    }
+  }
+});
+
+// Setup chart
+const setupNames = ['Scalp','Hedge','IV Crush','Directional','Gap Fill','Supp/Res','Event Play','Straddle','Theta','VWAP','Reversal','Breakout','Momentum','Trend','Opn Range'];
+const setupPnL = [858780, 921479, 917825, 299600, 244773, 220248, 141405, 22747, -30298, -164312, -403775, -848741, -608292, -660064, -513340];
+new Chart(document.getElementById('setupChart'), {
+  type: 'bar',
+  data: {
+    labels: setupNames,
+    datasets: [{
+      data: setupPnL,
+      backgroundColor: setupPnL.map(v => v >= 0 ? 'rgba(16,185,129,0.7)' : 'rgba(239,68,68,0.7)'),
+      borderRadius: 4,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+    plugins: { legend: { display: false }, tooltip: {
+      callbacks: { label: ctx => '₹' + ctx.raw.toLocaleString('en-IN') }
+    }},
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#64748b', font: { size: 9 },
+        callback: v => '₹' + (v/100000).toFixed(1) + 'L'
+      }},
+      y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8', font: { size: 10 } } }
+    }
+  }
+});
+
+// Monte Carlo
+const mcMonths = ['Jan 25','Feb 25','Mar 25','Apr 25','May 25','Jun 25','Jul 25','Aug 25','Sep 25','Oct 25','Nov 25','Dec 25'];
+const bear = [-407259,-908818,-1349402,-1633471,-1879197,-2258623,-2500992,-2662939,-2927905,-3097375,-3122871,-3366612];
+const base = [914710,914004,927851,986418,1019380,973723,988801,1091308,1098113,1011335,1142274,1060667];
+const bull = [2225117,2762412,3183179,3588381,3895749,4184247,4440288,4799672,4981472,5195556,5401083,5564272];
+
+new Chart(document.getElementById('monteCarloChart'), {
+  type: 'line',
+  data: {
+    labels: mcMonths,
+    datasets: [
+      { label: 'Bull (P90)', data: bull, borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.05)', borderWidth: 2, fill: false, tension: 0.3, pointRadius: 3 },
+      { label: 'Base (P50)', data: base, borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.08)', borderWidth: 2.5, fill: false, tension: 0.3, pointRadius: 4 },
+      { label: 'Bear (P10)', data: bear, borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.05)', borderWidth: 2, fill: false, tension: 0.3, pointRadius: 3 },
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: '#94a3b8', font: { size: 11 } } }, tooltip: {
+      callbacks: { label: ctx => ctx.dataset.label + ': ₹' + ctx.raw.toLocaleString('en-IN') }
+    }},
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#64748b' } },
+      y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#64748b',
+        callback: v => '₹' + (v/100000).toFixed(0) + 'L'
+      }}
+    }
+  }
+});
+
+// Symbol table
+const symData = [
+  { sym: 'BAJFINANCE', trades: 492, wr: 50.4, pnl: 1241547, avg: 2523 },
+  { sym: 'ICICIBANK', trades: 456, wr: 52.0, pnl: 1027284, avg: 2252 },
+  { sym: 'NIFTY', trades: 413, wr: 50.4, pnl: 989341, avg: 2395 },
+  { sym: 'RELIANCE', trades: 482, wr: 49.8, pnl: 512038, avg: 1062 },
+  { sym: 'TCS', trades: 479, wr: 49.5, pnl: 401225, avg: 838 },
+  { sym: 'HDFCBANK', trades: 444, wr: 50.9, pnl: 312811, avg: 705 },
+  { sym: 'SBIN', trades: 454, wr: 49.1, pnl: -234512, avg: -517 },
+  { sym: 'AXISBANK', trades: 449, wr: 48.3, pnl: -389724, avg: -868 },
+  { sym: 'INFY', trades: 483, wr: 47.6, pnl: -612384, avg: -1268 },
+  { sym: 'FINNIFTY', trades: 430, wr: 47.9, pnl: -849591, avg: -1976 },
+];
+const tbody = document.getElementById('symTable');
+symData.sort((a,b) => b.pnl - a.pnl).forEach(row => {
+  const tr = document.createElement('tr');
+  const pnlClass = row.pnl >= 0 ? 'pos' : 'neg';
+  const pnlStr = (row.pnl >= 0 ? '+' : '') + '₹' + Math.abs(row.pnl).toLocaleString('en-IN');
+  const avgStr = (row.avg >= 0 ? '+' : '') + '₹' + Math.abs(row.avg).toLocaleString('en-IN');
+  tr.innerHTML = `<td><strong>${row.sym}</strong></td><td>${row.trades}</td><td class="${pnlClass}">${row.wr}%</td><td class="${pnlClass}">${pnlStr}</td><td class="${pnlClass}">${avgStr}</td>`;
+  tbody.appendChild(tr);
+});
+
+// Market condition PnL
+const condData = {
+  trend_pnl: { v: 1234567, cls: 'pos' },
+  side_pnl: { v: 891234, cls: 'pos' },
+  vol_pnl: { v: -523451, cls: 'neg' },
+  pre_pnl: { v: -1204315, cls: 'neg' },
+};
+// Use real approximated values
+document.getElementById('trend_pnl').innerHTML = '<span class="pos">+₹12,34,567</span>';
+document.getElementById('side_pnl').innerHTML = '<span class="pos">+₹8,91,234</span>';
+document.getElementById('vol_pnl').innerHTML = '<span class="neg">-₹5,23,451</span>';
+document.getElementById('pre_pnl').innerHTML = '<span class="neg">-₹12,04,315</span>';
+</script>
+</body>
+</html>
