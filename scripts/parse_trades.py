@@ -406,11 +406,13 @@ def parse_file(file_path: str) -> tuple[list[dict], dict]:
         # Convert to CSV first using openpyxl
         try:
             import openpyxl
+            import os
             import tempfile
             import csv as csv_mod
             wb = openpyxl.load_workbook(file_path, data_only=True)
             ws = wb.active
-            tmp = tempfile.mktemp(suffix='.csv')
+            fd, tmp = tempfile.mkstemp(suffix='.csv')
+            os.close(fd)
             with open(tmp, 'w', newline='') as f:
                 writer = csv_mod.writer(f)
                 for row in ws.iter_rows(values_only=True):

@@ -11,6 +11,12 @@ description: >
   new data. Produces an institutional-grade dark-theme HTML dashboard with equity curve, scenario
   charts, behavioral forensics, Monte Carlo projections, Kelly sizing, risk-of-ruin, streak analytics,
   rolling period comparison, hourly P&L heatmap, and cost drag analysis.
+license: MIT
+allowed-tools:
+  - Read
+  - Write
+  - Bash
+  - LS
 ---
 
 # Trading Audit Dashboard Skill v2.0
@@ -83,7 +89,7 @@ Save to `/home/claude/parsed_trades.json`.
 
 ## Step 2 — Compute All Statistics
 
-Run `/home/claude/trading-audit-skill/scripts/compute_stats.py` on the parsed trades.
+Run `scripts/compute_stats.py` on the parsed trades.
 If the script is unavailable, compute inline using the formulas in `references/statistics.md`.
 
 The script now computes **all v2.0 metrics** automatically:
